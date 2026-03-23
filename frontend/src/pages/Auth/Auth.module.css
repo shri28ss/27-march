@@ -4,16 +4,33 @@
   align-items: center;
   min-height: calc(100vh - var(--navbar-height) - 200px);
   padding: var(--space-2xl) var(--space-lg);
+  position: relative;
+  z-index: 1; /* keep children above the background */
+}
+
+.canvasBackground {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.8;
 }
 
 .card {
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  background: rgba(30, 41, 59, 0.85); /* Dark slightly transparent card */
+  backdrop-filter: blur(12px); /* Glassmorphism effect */
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
   border-radius: var(--radius-lg);
   padding: var(--space-2xl);
   width: 100%;
   max-width: 420px;
   animation: fadeIn 0.3s ease;
+  position: relative;
+  z-index: 2;
 }
 
 .title {

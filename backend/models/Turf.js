@@ -81,6 +81,22 @@ const turfSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    ownerPhone: {
+      type: String,
+      trim: true,
+    },
+    ownerEmail: {
+      type: String,
+      trim: true,
+    },
+    razorpayKeyId: {
+      type: String,
+      trim: true,
+    },
+    razorpayKeySecret: {
+      type: String,
+      trim: true,
+    },
   },
   { timestamps: true }
 );

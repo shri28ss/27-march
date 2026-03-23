@@ -1,6 +1,29 @@
 import { useState, useEffect } from 'react';
 import * as turfService from '../../services/turfService';
+import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
 import './Turfs.css';
+
+// Fix for default marker icon in react-leaflet
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+function LocationPicker({ position, setPosition, fetchAddressFromCoords }) {
+  useMapEvents({
+    click(e) {
+      setPosition([e.latlng.lat, e.latlng.lng]);
+      if (fetchAddressFromCoords) {
+        fetchAddressFromCoords(e.latlng.lat, e.latlng.lng);
+      }
+    },
+  });
+  return position ? <Marker position={position} /> : null;
+}
 
 const SPORT_TYPES = ['cricket', 'football', 'badminton', 'tennis', 'basketball', 'volleyball', 'hockey', 'multi-sport'];
 const SURFACE_TYPES = ['natural-grass', 'artificial-turf', 'indoor-court', 'clay', 'synthetic'];
@@ -9,9 +32,12 @@ const AMENITIES = ['floodlights', 'parking', 'locker-rooms', 'showers', 'first-a
 const emptyForm = {
   name: '', description: '', sportTypes: [], surfaceType: 'artificial-turf',
   address: { street: '', city: '', state: '', pincode: '' },
+  location: { type: 'Point', coordinates: [0, 0] },
   images: [''], pricePerHour: '', amenities: [],
   dimensions: { length: '', width: '' },
   operatingHours: { open: '06:00', close: '23:00' },
+  ownerPhone: '', ownerEmail: '',
+  razorpayKeyId: '', razorpayKeySecret: '',
 };
 
 const formatPrice = (amount) =>
@@ -25,6 +51,7 @@ function Turfs() {
   const [form, setForm] = useState({ ...emptyForm });
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
+  const [mapPosition, setMapPosition] = useState([20.5937, 78.9629]); // Default to India center
 
   useEffect(() => { loadTurfs(); }, []);
 
@@ -47,7 +74,8 @@ function Turfs() {
 
   const openCreate = () => {
     setEditId(null);
-    setForm({ ...emptyForm, address: { ...emptyForm.address }, dimensions: { ...emptyForm.dimensions }, operatingHours: { ...emptyForm.operatingHours }, images: [''], sportTypes: [], amenities: [] });
+    setForm({ ...emptyForm, address: { ...emptyForm.address }, location: { ...emptyForm.location }, dimensions: { ...emptyForm.dimensions }, operatingHours: { ...emptyForm.operatingHours }, images: [''], sportTypes: [], amenities: [] });
+    setMapPosition([20.5937, 78.9629]);
     setShowModal(true);
   };
 
@@ -59,13 +87,51 @@ function Turfs() {
       sportTypes: [...turf.sportTypes],
       surfaceType: turf.surfaceType,
       address: { ...turf.address },
+      location: { ...turf.location },
       images: turf.images?.length ? [...turf.images] : [''],
       pricePerHour: turf.pricePerHour,
       amenities: [...(turf.amenities || [])],
       dimensions: { length: turf.dimensions?.length || '', width: turf.dimensions?.width || '' },
       operatingHours: { open: turf.operatingHours?.open || '06:00', close: turf.operatingHours?.close || '23:00' },
+      ownerPhone: turf.ownerPhone || '',
+      ownerEmail: turf.ownerEmail || '',
+      razorpayKeyId: turf.razorpayKeyId || '',
+      razorpayKeySecret: turf.razorpayKeySecret || '',
     });
+    if (turf.location?.coordinates && turf.location.coordinates.length === 2 && (turf.location.coordinates[0] !== 0 || turf.location.coordinates[1] !== 0)) {
+       setMapPosition([turf.location.coordinates[1], turf.location.coordinates[0]]);
+    } else {
+       setMapPosition([20.5937, 78.9629]);
+    }
     setShowModal(true);
+  };
+
+  const fetchAddressFromCoords = async (lat, lng) => {
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+      const data = await response.json();
+      if (data && data.address) {
+        setForm(prev => ({
+          ...prev,
+          address: {
+            street: data.address.road || data.address.suburb || data.address.neighbourhood || '',
+            city: data.address.city || data.address.town || data.address.county || '',
+            state: data.address.state || '',
+            pincode: data.address.postcode || prev.address.pincode
+          }
+        }));
+      }
+    } catch (error) {
+      console.error("Error fetching address:", error);
+    }
+  };
+
+  const handleMapPositionChange = (pos) => {
+    setMapPosition(pos);
+    setForm(prev => ({
+      ...prev,
+      location: { ...prev.location, coordinates: [pos[1], pos[0]] } // Save as [lng, lat]
+    }));
   };
 
   const handleSave = async (e) => {
@@ -123,6 +189,26 @@ function Turfs() {
     });
   };
 
+  const handleImageUpload = async (e, idx) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('image', file);
+    try {
+      showToast('Uploading image...', 'info');
+      // Set saving state to true while uploading
+      setSaving(true);
+      const { data } = await turfService.uploadImage(formData);
+      updateImage(idx, data);
+      showToast('Image uploaded successfully', 'success');
+    } catch (err) {
+      showToast('Failed to upload image', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const addImageField = () => setForm((prev) => ({ ...prev, images: [...prev.images, ''] }));
   const removeImageField = (idx) => setForm((prev) => ({ ...prev, images: prev.images.filter((_, i) => i !== idx) }));
 
@@ -150,7 +236,19 @@ function Turfs() {
             <div key={turf._id} className="turf-card card">
               <div className="turf-card-img">
                 {turf.images?.[0] ? (
-                  <img src={turf.images[0]} alt={turf.name} />
+                  <>
+                    <img 
+                      src={turf.images[0]} 
+                      alt={turf.name} 
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                        if (e.target.nextElementSibling) {
+                          e.target.nextElementSibling.style.display = 'flex';
+                        }
+                      }} 
+                    />
+                    <div className="turf-card-placeholder" style={{ display: 'none' }}>🏟️</div>
+                  </>
                 ) : (
                   <div className="turf-card-placeholder">🏟️</div>
                 )}
@@ -223,6 +321,21 @@ function Turfs() {
                 </div>
 
                 <div className="form-row">
+                  <div className="form-group" style={{ flex: '1 1 100%' }}>
+                    <label>Select Location on Map (Click to set pin) *</label>
+                    <div style={{ height: '300px', width: '100%', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--color-border)' }}>
+                      <MapContainer center={mapPosition} zoom={13} style={{ height: '100%', width: '100%' }}>
+                        <TileLayer
+                          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                        />
+                        <LocationPicker position={mapPosition} setPosition={handleMapPositionChange} fetchAddressFromCoords={fetchAddressFromCoords} />
+                      </MapContainer>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-row">
                   <div className="form-group">
                     <label>Street *</label>
                     <input className="input" value={form.address.street} onChange={(e) => setForm({ ...form, address: { ...form.address, street: e.target.value } })} required />
@@ -265,6 +378,28 @@ function Turfs() {
                   </div>
                 </div>
 
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Turf Owner Email</label>
+                    <input type="email" className="input" value={form.ownerEmail} onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })} placeholder="owner@example.com" />
+                  </div>
+                  <div className="form-group">
+                    <label>Turf Owner Phone (for updates)</label>
+                    <input type="tel" className="input" value={form.ownerPhone} onChange={(e) => setForm({ ...form, ownerPhone: e.target.value })} placeholder="9876543210" />
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Individual Razorpay Key ID (For direct payouts)</label>
+                    <input className="input" value={form.razorpayKeyId} onChange={(e) => setForm({ ...form, razorpayKeyId: e.target.value })} placeholder="rzp_live_abc123" />
+                  </div>
+                  <div className="form-group">
+                    <label>Individual Razorpay Key Secret</label>
+                    <input type="password" className="input" value={form.razorpayKeySecret} onChange={(e) => setForm({ ...form, razorpayKeySecret: e.target.value })} placeholder="••••••••" />
+                  </div>
+                </div>
+
                 <div className="form-group">
                   <label>Amenities</label>
                   <div className="chip-grid">
@@ -277,11 +412,18 @@ function Turfs() {
                 </div>
 
                 <div className="form-group">
-                  <label>Images (URLs)</label>
+                  <label>Images (Upload or Paste URL)</label>
                   {form.images.map((img, idx) => (
-                    <div key={idx} className="image-field">
-                      <input className="input" value={img} onChange={(e) => updateImage(idx, e.target.value)} placeholder="https://images.unsplash.com/..." />
-                      {form.images.length > 1 && <button type="button" className="btn-icon" onClick={() => removeImageField(idx)}>✕</button>}
+                    <div key={idx} className="image-field" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <input className="input" value={img} onChange={(e) => updateImage(idx, e.target.value)} placeholder="https:// images.unsplash.com/... or choose file" style={{ flex: 1 }} />
+                        <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer', margin: 0 }}>
+                          Upload File
+                          <input type="file" accept="image/*" onChange={(e) => handleImageUpload(e, idx)} style={{ display: 'none' }} />
+                        </label>
+                        {form.images.length > 1 && <button type="button" className="btn-icon" onClick={() => removeImageField(idx)}>✕</button>}
+                      </div>
+                      {img && <img src={img} alt="preview" style={{ height: '80px', width: '120px', objectFit: 'cover', borderRadius: '4px' }} onError={(e) => e.target.style.display = 'none'} onLoad={(e) => e.target.style.display = 'block'} />}
                     </div>
                   ))}
                   <button type="button" className="btn btn-ghost btn-sm" onClick={addImageField}>+ Add Image</button>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import AnimatedGrid from './AnimatedGrid';
 import styles from './Auth.module.css';
 
 function Login() {
@@ -27,6 +28,7 @@ function Login() {
 
   return (
     <div className={styles.page}>
+      <AnimatedGrid />
       <div className={styles.card}>
         <h1 className={styles.title}>Welcome Back</h1>
         <p className={styles.subtitle}>Sign in to your TurfBook account</p>
