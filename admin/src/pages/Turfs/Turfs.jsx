@@ -134,12 +134,39 @@ function Turfs() {
     }));
   };
 
+  const geocodeAddress = async (addressStr) => {
+    try {
+      const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(addressStr)}`);
+      const data = await resp.json();
+      if (data && data.length > 0) {
+        return [parseFloat(data[0].lon), parseFloat(data[0].lat)];
+      }
+    } catch(err) { console.error('Geocoding error:', err); }
+    return null;
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
+      let finalLocation = form.location;
+      
+      if (finalLocation.coordinates[0] === 0 && finalLocation.coordinates[1] === 0) {
+        const addressStr = `${form.address.street}, ${form.address.city}, ${form.address.state}`;
+        let coords = await geocodeAddress(addressStr);
+        if (!coords) coords = await geocodeAddress(form.address.city);
+        
+        if (coords) {
+          finalLocation = { ...finalLocation, coordinates: coords };
+        } else if (form.address.city.toLowerCase() === 'sangli') {
+          // Safe fallback specifically for Sangli if API fails
+          finalLocation = { ...finalLocation, coordinates: [74.5815, 16.8524] };
+        }
+      }
+
       const payload = {
         ...form,
+        location: finalLocation,
         pricePerHour: Number(form.pricePerHour),
         images: form.images.filter((i) => i.trim()),
         dimensions: {

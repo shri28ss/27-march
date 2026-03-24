@@ -50,6 +50,30 @@
   pointer-events: none;
 }
 
+.nearbyBtn {
+  margin-top: var(--space-sm);
+  padding: 12px 24px;
+  border: none;
+  border-radius: var(--radius-full, 24px);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--color-text);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nearbyBtn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
 /* Sections */
 .section {
   padding: var(--space-3xl) 0;

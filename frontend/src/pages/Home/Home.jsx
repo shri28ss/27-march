@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import SearchBar from '../../components/SearchBar/SearchBar';
 import TurfCard from '../../components/TurfCard/TurfCard';
 import { getFeaturedTurfs, getCities } from '../../services/turfService';
@@ -10,6 +10,7 @@ function Home() {
   const [featured, setFeatured] = useState([]);
   const [cities, setCities] = useState([]);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const load = async () => {
@@ -38,6 +39,9 @@ function Home() {
             Discover and book premium sports venues near you – cricket, football, badminton, tennis & more.
           </p>
           <SearchBar />
+          <button className={styles.nearbyBtn} onClick={() => navigate('/search?nearby=true')}>
+            📍 Search Nearby Place
+          </button>
         </div>
         <div className={styles.heroGlow} />
       </section>

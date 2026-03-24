@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import TurfCard from '../../components/TurfCard/TurfCard';
 import FilterPanel from '../../components/FilterPanel/FilterPanel';
 import SearchBar from '../../components/SearchBar/SearchBar';
@@ -8,7 +8,7 @@ import { SORT_OPTIONS } from '../../utils/constants';
 import styles from './Search.module.css';
 
 function Search() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [turfs, setTurfs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [totalPages, setTotalPages] = useState(1);
@@ -23,6 +23,10 @@ function Search() {
     rating: '',
     amenities: [],
   });
+  const [showDateModal, setShowDateModal] = useState(false);
+  const [selectedDate, setSelectedDate] = useState('');
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [isNearbySearch, setIsNearbySearch] = useState(false);
 
   useEffect(() => {
     const city = searchParams.get('city') || '';
@@ -37,11 +41,20 @@ function Search() {
     loadTurfs();
   }, [filters, sort, page]);
 
-  const loadTurfs = async (cityOverride, sportOverride) => {
+  useEffect(() => {
+    if (searchParams.get('nearby') === 'true') {
+      const newParams = new URLSearchParams(searchParams);
+      newParams.delete('nearby');
+      setSearchParams(newParams, { replace: true });
+      setShowDateModal(true);
+    }
+  }, [searchParams, setSearchParams]);
+
+  const loadTurfs = async (cityOverride, sportOverride, locationParams) => {
+    if (!locationParams) setIsNearbySearch(false);
     setLoading(true);
     try {
       const params = {
-        city: cityOverride || searchParams.get('city') || '',
         sport: sportOverride || filters.sport || '',
         surface: filters.surface || '',
         minPrice: filters.minPrice || '',
@@ -51,7 +64,14 @@ function Search() {
         sort,
         page,
         limit: 12,
+        ...locationParams,
       };
+
+      // Only add city if not doing nearby search
+      if (!locationParams) {
+        params.city = cityOverride || searchParams.get('city') || '';
+      }
+
       // Remove empty params
       Object.keys(params).forEach((k) => { if (!params[k]) delete params[k]; });
       const { data } = await getTurfs(params);
@@ -64,10 +84,55 @@ function Search() {
     }
   };
 
+  const handleNearbySearch = () => {
+    setShowDateModal(true);
+  };
+
+  const confirmNearbySearch = () => {
+    if (!selectedDate) {
+      alert('Please select a date');
+      return;
+    }
+    setShowDateModal(false);
+    setLocationLoading(true);
+
+    if (!navigator.geolocation) {
+      alert('Geolocation is not supported by your browser');
+      setLocationLoading(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        setIsNearbySearch(true);
+        loadTurfs(null, null, {
+          lat: latitude,
+          lng: longitude,
+          radius: 50000, // 50km radius
+          date: selectedDate,
+        });
+        setLocationLoading(false);
+      },
+      (error) => {
+        console.error('Location error:', error);
+        alert('Unable to get your location. Please enable location services.');
+        setLocationLoading(false);
+      }
+    );
+  };
+
   return (
     <div className={`container ${styles.page}`}>
       <div className={styles.topBar}>
         <SearchBar initialCity={searchParams.get('city') || ''} initialSport={filters.sport} compact />
+        <button
+          className={styles.nearbyBtn}
+          onClick={handleNearbySearch}
+          disabled={locationLoading}
+        >
+          {locationLoading ? '📍 Getting location...' : '📍 Search Nearby Turfs'}
+        </button>
         <div className={styles.controls}>
           <button className={styles.filterToggle} onClick={() => setShowFilters(!showFilters)}>
             {showFilters ? 'Hide Filters' : 'Filters'} ⚙️
@@ -96,8 +161,12 @@ function Search() {
           ) : turfs.length === 0 ? (
             <div className={styles.empty}>
               <p className={styles.emptyIcon}>🔍</p>
-              <h3>No turfs found</h3>
-              <p>Try adjusting your filters or search in a different city.</p>
+              <h3>{isNearbySearch ? 'No turf found nearby' : 'No turfs found'}</h3>
+              <p>
+                {isNearbySearch
+                  ? 'Please go with the search location or try a different city.'
+                  : 'Try adjusting your filters or search in a different city.'}
+              </p>
             </div>
           ) : (
             <>
@@ -123,6 +192,30 @@ function Search() {
           )}
         </div>
       </div>
+
+      {showDateModal && (
+        <div className={styles.modalOverlay} onClick={() => setShowDateModal(false)}>
+          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+            <h3>Select Date for Nearby Search</h3>
+            <p>Choose a date to check turf availability near you</p>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              min={new Date().toISOString().split('T')[0]}
+              className={styles.dateInput}
+            />
+            <div className={styles.modalActions}>
+              <button onClick={() => setShowDateModal(false)} className={styles.cancelBtn}>
+                Cancel
+              </button>
+              <button onClick={confirmNearbySearch} className={styles.confirmBtn}>
+                Confirm & Search
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

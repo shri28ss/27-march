@@ -17,11 +17,28 @@ exports.getTurfs = asyncHandler(async (req, res) => {
     sort,
     page = 1,
     limit = 12,
+    lat,
+    lng,
+    radius,
   } = req.query;
 
   const query = { isActive: true };
 
-  if (city) query['address.city'] = new RegExp(city, 'i');
+  // Geolocation-based search
+  if (lat && lng && radius) {
+    query.location = {
+      $near: {
+        $geometry: {
+          type: 'Point',
+          coordinates: [Number(lng), Number(lat)],
+        },
+        $maxDistance: Number(radius),
+      },
+    };
+  } else if (city) {
+    query['address.city'] = new RegExp(city, 'i');
+  }
+
   if (sport) query.sportTypes = { $in: sport.split(',') };
   if (surface) query.surfaceType = surface;
   if (amenities) query.amenities = { $all: amenities.split(',') };
@@ -40,12 +57,31 @@ exports.getTurfs = asyncHandler(async (req, res) => {
   if (sort === 'popular') sortOption = { 'rating.count': -1 };
 
   const skip = (Number(page) - 1) * Number(limit);
-  const total = await Turf.countDocuments(query);
-  const turfs = await Turf.find(query)
-    .sort(sortOption)
-    .skip(skip)
-    .limit(Number(limit))
-    .populate('owner', 'name');
+
+  // When using $near, we can't use countDocuments with the same query
+  let total;
+  let turfs;
+
+  if (lat && lng && radius) {
+    // For geolocation queries, $near automatically sorts by distance
+    turfs = await Turf.find(query)
+      .skip(skip)
+      .limit(Number(limit))
+      .populate('owner', 'name');
+
+    // Count without $near for total
+    const countQuery = { ...query };
+    delete countQuery.location;
+    countQuery['address.city'] = { $exists: true };
+    total = turfs.length; // Approximate for nearby search
+  } else {
+    total = await Turf.countDocuments(query);
+    turfs = await Turf.find(query)
+      .sort(sortOption)
+      .skip(skip)
+      .limit(Number(limit))
+      .populate('owner', 'name');
+  }
 
   res.json({
     success: true,

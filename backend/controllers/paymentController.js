@@ -31,9 +31,13 @@ exports.createOrder = asyncHandler(async (req, res) => {
     },
   };
 
-  const instance = (booking.turf.razorpayKeyId && booking.turf.razorpayKeySecret) 
-    ? new Razorpay({ key_id: booking.turf.razorpayKeyId, key_secret: booking.turf.razorpayKeySecret }) 
+  const instance = (booking.turf.razorpayKeyId && booking.turf.razorpayKeySecret)
+    ? new Razorpay({ key_id: booking.turf.razorpayKeyId, key_secret: booking.turf.razorpayKeySecret })
     : defaultRazorpay;
+
+  if (!instance) {
+    return res.status(400).json({ success: false, message: 'Razorpay keys not configured for this turf or globally.' });
+  }
 
   const order = await instance.orders.create(options);
 
@@ -97,26 +101,87 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
 
   // Find user details
   const user = await User.findById(payment.user);
-  
+
   // Create booking code and timing info
   const bookingCode = `TRF-${payment.booking._id.toString().substring(0, 5).toUpperCase()}`;
   const dateOptions = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' };
   const formattedDate = new Date(payment.booking.date).toLocaleDateString('en-IN', dateOptions);
   const timings = payment.booking.timeSlots.map(t => `${t.start} to ${t.end}`).join(', ');
 
-  // 1. Email to the User
+  // 1. Email to the User (HTML)
   await sendEmail({
     to: user.email,
-    subject: `TurfBook - Booking Confirmed at ${payment.booking.turf.name}`,
-    text: `Hi ${user.name},\n\nYour payment of ₹${payment.amount} was successful!\n\nBooking Details:\nTurf: ${payment.booking.turf.name}\nDate: ${formattedDate}\nTime: ${timings}\n\nShow this code at the entrance:\n>>> ${bookingCode} <<<`,
+    subject: `✅ TurfBook – Booking Confirmed at ${payment.booking.turf.name}`,
+    html: `
+      <div style="font-family: Inter, Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #f4f6fb; padding: 32px 16px;">
+        <div style="background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
+          <div style="background: linear-gradient(135deg, #00d4aa 0%, #00a884 100%); padding: 32px; text-align: center;">
+            <h1 style="color: #fff; margin: 0; font-size: 26px; font-weight: 800;">🏟️ TurfBook</h1>
+            <p style="color: rgba(255,255,255,0.88); margin: 8px 0 0; font-size: 15px;">Your booking is confirmed!</p>
+          </div>
+          <div style="padding: 32px;">
+            <p style="font-size: 16px; color: #333; margin-bottom: 24px;">Hi <strong>${user.name}</strong> 👋,</p>
+            <p style="font-size: 15px; color: #555;">Your payment of <strong style="color: #00a884;">₹${payment.amount}</strong> was successful. Here are your booking details:</p>
+
+            <div style="background: #f0fdf9; border: 1.5px solid #00d4aa; border-radius: 12px; padding: 20px 24px; margin: 24px 0;">
+              <p style="margin: 0 0 6px; font-size: 12px; color: #888; letter-spacing: 1px; text-transform: uppercase;">Your Booking Code</p>
+              <p style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: 5px; color: #00a884; font-family: monospace;">${bookingCode}</p>
+              <p style="margin: 6px 0 0; font-size: 12px; color: #888;">Show this code at the entrance</p>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #444;">
+              <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px 0; color: #888;">Turf</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">${payment.booking.turf.name}</td></tr>
+              <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px 0; color: #888;">Date</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">${formattedDate}</td></tr>
+              <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px 0; color: #888;">Time</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">${timings}</td></tr>
+              <tr><td style="padding: 10px 0; color: #888;">Amount Paid</td><td style="padding: 10px 0; font-weight: 800; text-align: right; color: #00a884;">₹${payment.amount}</td></tr>
+            </table>
+
+            <p style="font-size: 13px; color: #999; margin-top: 28px;">See you on the turf! 🎉 If you have any issues, reply to this email.</p>
+          </div>
+          <div style="background: #f8fafb; padding: 16px; text-align: center;">
+            <p style="margin: 0; font-size: 12px; color: #bbb;">© ${new Date().getFullYear()} TurfBook. All rights reserved.</p>
+          </div>
+        </div>
+      </div>
+    `,
   });
 
-  // 2. Email to the Turf Owner (If email exists)
+  // 2. Email to the Turf Owner (HTML)
   if (payment.booking.turf.ownerEmail) {
     await sendEmail({
       to: payment.booking.turf.ownerEmail,
-      subject: `TurfBook - New Payment Received & Booking Confirmed! (${bookingCode})`,
-      text: `Hello Turf Owner,\n\nYou just received a new confirmed booking payment!\n\nBooking Details:\nCode: ${bookingCode}\nTurf: ${payment.booking.turf.name}\nDate: ${formattedDate}\nTime: ${timings}\nUser: ${user.name} (${user.email})\nAmount Paid: ₹${payment.amount}\n\nThe payment has been routed instantly via your personal Razorpay integration.`,
+      subject: `💰 TurfBook – New Booking Received! (${bookingCode})`,
+      html: `
+        <div style="font-family: Inter, Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #f4f6fb; padding: 32px 16px;">
+          <div style="background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
+            <div style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); padding: 32px; text-align: center;">
+              <h1 style="color: #00d4aa; margin: 0; font-size: 26px; font-weight: 800;">🏟️ TurfBook</h1>
+              <p style="color: rgba(255,255,255,0.7); margin: 8px 0 0; font-size: 15px;">New booking confirmed & payment received!</p>
+            </div>
+            <div style="padding: 32px;">
+              <p style="font-size: 15px; color: #555;">Hello Turf Owner, you have a <strong>new confirmed booking</strong> at your turf:</p>
+
+              <div style="background: #fff8e1; border: 1.5px solid #ffc107; border-radius: 12px; padding: 20px 24px; margin: 24px 0; text-align: center;">
+                <p style="margin: 0 0 4px; font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1px;">Booking Code</p>
+                <p style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: 5px; color: #f57c00; font-family: monospace;">${bookingCode}</p>
+              </div>
+
+              <table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #444;">
+                <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px 0; color: #888;">Turf</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">${payment.booking.turf.name}</td></tr>
+                <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px 0; color: #888;">Date</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">${formattedDate}</td></tr>
+                <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px 0; color: #888;">Time</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">${timings}</td></tr>
+                <tr style="border-bottom: 1px solid #eee;"><td style="padding: 10px 0; color: #888;">Customer</td><td style="padding: 10px 0; font-weight: 600; text-align: right;">${user.name} (${user.email})</td></tr>
+                <tr><td style="padding: 10px 0; color: #888;">Amount Received</td><td style="padding: 10px 0; font-weight: 800; text-align: right; color: #00a884;">₹${payment.amount}</td></tr>
+              </table>
+
+              <p style="font-size: 13px; color: #999; margin-top: 28px;">The payment has been routed directly via your Razorpay integration. 🎯</p>
+            </div>
+            <div style="background: #f8fafb; padding: 16px; text-align: center;">
+              <p style="margin: 0; font-size: 12px; color: #bbb;">© ${new Date().getFullYear()} TurfBook. All rights reserved.</p>
+            </div>
+          </div>
+        </div>
+      `,
     });
   }
 

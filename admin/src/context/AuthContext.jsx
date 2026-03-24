@@ -34,7 +34,7 @@ export function AuthProvider({ children }) {
     setUser(data.user);
     return data;
   };
-
+9
   const logout = () => {
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_user');

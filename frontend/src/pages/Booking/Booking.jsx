@@ -15,6 +15,7 @@ function Booking() {
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState(null); // { bookingCode, amount, turfName }
 
   if (!user) {
     navigate('/login');
@@ -31,11 +32,38 @@ function Booking() {
     );
   }
 
+  // ── Success Screen ──────────────────────────────────────────────
+  if (success) {
+    return (
+      <div className="container" style={{ padding: '80px 0', textAlign: 'center' }}>
+        <div style={{ maxWidth: 480, margin: '0 auto', background: 'var(--color-card)', borderRadius: 20, padding: '48px 36px', boxShadow: '0 8px 40px rgba(0,0,0,0.12)' }}>
+          <div style={{ fontSize: 64, marginBottom: 16 }}>🎉</div>
+          <h2 style={{ color: 'var(--color-primary)', marginBottom: 8 }}>Booking Confirmed!</h2>
+          <p style={{ color: 'var(--color-text-secondary)', marginBottom: 24 }}>
+            A confirmation email has been sent to <strong>{user.email}</strong>
+          </p>
+          <div style={{ background: 'var(--color-background)', borderRadius: 12, padding: '20px 24px', marginBottom: 24 }}>
+            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 6 }}>Your Booking Code</p>
+            <p style={{ fontSize: 28, fontWeight: 800, letterSpacing: 4, color: 'var(--color-primary)', fontFamily: 'monospace' }}>{success.bookingCode}</p>
+            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginTop: 6 }}>Show this at the entrance</p>
+          </div>
+          <p style={{ fontWeight: 600, fontSize: 18, marginBottom: 24 }}>
+            {success.turfName} — {formatPrice(success.amount)} paid ✅
+          </p>
+          <button className={styles.payBtn} onClick={() => navigate('/dashboard')}>
+            Go to My Bookings
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Payment Handler ─────────────────────────────────────────────
   const handlePayment = async () => {
     setLoading(true);
     setError('');
     try {
-      // Create booking
+      // Step 1: Create booking in DB
       const { data: bookingRes } = await createBooking({
         turfId: id,
         date: bookingData.date,
@@ -44,51 +72,68 @@ function Booking() {
         notes,
       });
 
-      // Create Razorpay order
+      // Step 2: Create Razorpay order via backend
       const { data: orderRes } = await createPaymentOrder(bookingRes.booking._id);
 
-      // Open Razorpay checkout
+      if (!window.Razorpay) {
+        setError('Payment gateway failed to load. Please refresh the page and try again.');
+        setLoading(false);
+        return;
+      }
+
+      // Step 3: Open Razorpay checkout modal
       const options = {
         key: orderRes.key,
         amount: orderRes.order.amount,
         currency: orderRes.order.currency,
         name: 'TurfBook',
-        description: `Booking - ${bookingData.turf.name}`,
+        description: `Booking at ${bookingData.turf.name}`,
         order_id: orderRes.order.id,
         handler: async (response) => {
           try {
+            // Step 4: Verify on backend → emails are sent here automatically
             await verifyPayment({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
             });
+
             clearBooking();
-            navigate('/dashboard');
-            alert('Booking confirmed! Check your dashboard for details.');
+
+            // Show success card with booking code
+            const bookingCode = `TRF-${bookingRes.booking._id.substring(0, 5).toUpperCase()}`;
+            setSuccess({
+              bookingCode,
+              amount: bookingData.totalAmount,
+              turfName: bookingData.turf.name,
+            });
           } catch {
-            setError('Payment verification failed. Please contact support.');
+            setError('Payment verification failed. Please contact support with your payment ID: ' + response.razorpay_payment_id);
           }
+        },
+        modal: {
+          ondismiss: () => {
+            setLoading(false);
+            setError('Payment was cancelled. You can try again.');
+          },
         },
         prefill: { name: user.name, email: user.email, contact: user.phone || '' },
         theme: { color: '#00d4aa' },
       };
 
-      if (window.Razorpay) {
-        const rzp = new window.Razorpay(options);
-        rzp.open();
-      } else {
-        // If Razorpay not loaded, just confirm the booking
-        alert('Payment gateway not loaded. Booking created in pending state.');
-        clearBooking();
-        navigate('/dashboard');
-      }
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (response) => {
+        setError(`Payment failed: ${response.error.description}`);
+        setLoading(false);
+      });
+      rzp.open();
     } catch (err) {
       setError(err.response?.data?.message || 'Booking failed. Please try again.');
-    } finally {
       setLoading(false);
     }
   };
 
+  // ── UI ──────────────────────────────────────────────────────────
   return (
     <div className={`container ${styles.page}`}>
       <h1 className={styles.title}>Confirm Your Booking</h1>
