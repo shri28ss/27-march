@@ -1,6 +1,6 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: var(--space-sm);
 }
 
@@ -8,57 +8,72 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 12px 8px;
-  border: 2px solid var(--color-border);
+  justify-content: center;
+  gap: 4px;
+  padding: 0.75rem 0.5rem;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-card);
   cursor: pointer;
   transition: all var(--transition-fast);
-  font-size: var(--font-sm);
   position: relative;
+  box-shadow: var(--shadow-sm);
 }
 
 .available:hover {
   border-color: var(--color-primary);
-  background: var(--color-primary-light);
+  background: var(--color-surface);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
 }
 
 .selected {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: var(--color-bg);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px var(--color-ring);
 }
 
-.selected .time { color: var(--color-bg); }
+.selected .time, .selected .dash { 
+  color: #ffffff; 
+}
 
 .booked {
-  opacity: 0.4;
+  background: var(--color-surface);
+  border-color: var(--color-border-light);
+  opacity: 0.6;
   cursor: not-allowed;
-  text-decoration: line-through;
+  box-shadow: none;
 }
 
 .time {
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   color: var(--color-text);
   font-size: var(--font-sm);
+  transition: color var(--transition-fast);
 }
 
 .dash {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: var(--font-xs);
+  transition: color var(--transition-fast);
 }
 
 .bookedTag {
   font-size: 0.65rem;
   color: var(--color-danger);
-  font-weight: 600;
+  font-weight: var(--font-weight-bold);
   margin-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .empty {
   color: var(--color-text-secondary);
   text-align: center;
   padding: var(--space-xl);
-  font-size: var(--font-sm);
+  font-size: var(--font-base);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--color-border);
 }

@@ -1,13 +1,15 @@
 .navbar {
-  position: fixed;
+  position: sticky;
   top: 0;
   left: 0;
   right: 0;
   height: var(--navbar-height);
-  background: rgba(15, 23, 42, 0.95);
+  background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--color-border);
   z-index: 1000;
+  transition: all var(--transition-base);
 }
 
 .container {
@@ -26,16 +28,22 @@
   align-items: center;
   gap: var(--space-sm);
   color: var(--color-text) !important;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   font-size: var(--font-xl);
+  transition: transform var(--transition-fast);
 }
 
-.logoIcon { font-size: 1.6rem; }
+.logo:hover {
+  transform: scale(1.02);
+}
+
+.logoIcon {
+  font-size: 1.6rem;
+}
 
 .logoText {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--color-text);
+  letter-spacing: -0.025em;
 }
 
 .navLinks {
@@ -46,13 +54,32 @@
 
 .navLink {
   color: var(--color-text-secondary) !important;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   font-size: var(--font-sm);
   transition: color var(--transition-fast);
   padding: var(--space-sm) 0;
+  position: relative;
 }
 
-.navLink:hover { color: var(--color-primary) !important; }
+.navLink:hover {
+  color: var(--color-text) !important;
+}
+
+.navLink::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0%;
+  height: 2px;
+  background-color: var(--color-primary);
+  transition: width var(--transition-base);
+  border-radius: var(--radius-full);
+}
+
+.navLink:hover::after {
+  width: 100%;
+}
 
 .navRight {
   display: flex;
@@ -68,11 +95,12 @@
 
 .loginBtn {
   color: var(--color-text-secondary) !important;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   font-size: var(--font-sm);
-  padding: 8px 16px;
+  padding: 0.5rem 1rem;
   border-radius: var(--radius-md);
   transition: all var(--transition-fast);
+  border: 1px solid transparent;
 }
 
 .loginBtn:hover {
@@ -82,52 +110,59 @@
 
 .registerBtn {
   background: var(--color-primary);
-  color: var(--color-bg) !important;
-  font-weight: 600;
+  color: #ffffff !important;
+  font-weight: var(--font-weight-medium);
   font-size: var(--font-sm);
-  padding: 8px 20px;
+  padding: 0.5rem 1.25rem;
   border-radius: var(--radius-md);
   transition: all var(--transition-fast);
+  box-shadow: var(--shadow-sm);
 }
 
 .registerBtn:hover {
   background: var(--color-primary-hover);
   transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
 }
 
 /* User menu */
-.userMenu { position: relative; }
+.userMenu {
+  position: relative;
+}
 
 .avatarBtn {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
   background: none;
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
-  padding: 4px 12px;
-  border-radius: var(--radius-md);
-  transition: background var(--transition-fast);
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border-radius: var(--radius-full);
+  transition: all var(--transition-fast);
 }
 
-.avatarBtn:hover { background: var(--color-surface); }
+.avatarBtn:hover {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
 
 .avatarCircle {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-full);
-  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
+  background: var(--color-primary);
   color: white;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   font-size: var(--font-sm);
 }
 
 .userName {
   color: var(--color-text);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   font-size: var(--font-sm);
 }
 
@@ -135,27 +170,30 @@
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  min-width: 180px;
-  box-shadow: var(--shadow-lg);
+  min-width: 200px;
+  box-shadow: var(--shadow-md);
   overflow: hidden;
-  animation: fadeIn 0.2s ease;
+  animation: fadeIn 0.15s ease-out forwards;
   z-index: 100;
+  padding: var(--space-xs);
 }
 
 .dropItem {
   display: block;
   width: 100%;
-  padding: 10px 16px;
+  padding: 0.5rem 1rem;
   color: var(--color-text-secondary) !important;
   font-size: var(--font-sm);
+  font-weight: var(--font-weight-medium);
   background: none;
   border: none;
   text-align: left;
   cursor: pointer;
   transition: all var(--transition-fast);
+  border-radius: var(--radius-sm);
 }
 
 .dropItem:hover {
@@ -171,11 +209,17 @@
   background: none;
   border: none;
   cursor: pointer;
-  padding: 8px;
+  padding: 0.5rem;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast);
+}
+
+.hamburger:hover {
+  background: var(--color-surface);
 }
 
 .hamburger span {
-  width: 22px;
+  width: 20px;
   height: 2px;
   background: var(--color-text);
   border-radius: 2px;
@@ -189,19 +233,20 @@
   top: var(--navbar-height);
   left: 0;
   right: 0;
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-card);
   border-bottom: 1px solid var(--color-border);
   padding: var(--space-md);
   flex-direction: column;
   gap: var(--space-xs);
-  animation: fadeIn 0.2s ease;
+  box-shadow: var(--shadow-sm);
+  animation: slideUp 0.2s ease-out forwards;
 }
 
 .mobileLink {
   display: block;
-  padding: 12px 16px;
+  padding: 0.75rem 1rem;
   color: var(--color-text-secondary) !important;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   border-radius: var(--radius-sm);
   background: none;
   border: none;
@@ -209,6 +254,7 @@
   cursor: pointer;
   font-size: var(--font-base);
   width: 100%;
+  transition: all var(--transition-fast);
 }
 
 .mobileLink:hover {
@@ -217,9 +263,7 @@
 }
 
 @media (max-width: 768px) {
-  .navLinks { display: none; }
-  .authBtns { display: none; }
-  .userName { display: none; }
+  .navLinks, .authBtns, .userName { display: none; }
   .hamburger { display: flex; }
   .mobileMenu { display: flex; }
 }
